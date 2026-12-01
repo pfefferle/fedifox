@@ -48,6 +48,7 @@ function setup ({ resource = note, store = createStore(createStorageArea()), bro
     async logout (actorId) { calls.push(['logout', actorId]); await store.removeAccount(actorId) }
   }
   const client = {
+    async alternatesOf (url) { calls.push(['alternatesOf', url]); return { objectCandidates: [], headerLinks: [] } },
     async webfinger (handle) {
       calls.push(['webfinger', handle])
       if (handle !== 'bob@y.test') throw new FedifoxError('y.test has no ActivityPub actor', { step: 'webfinger' })
@@ -293,4 +294,31 @@ test('a raw ActivityPub response is resolved by the background, other pages are 
   router.forgetTab(7)
   await router.pageLoaded(7, 'https://y.test/raw/7')
   assert.equal(calls.length, 2, 'a forgotten tab does not resolve again')
+})
+
+test('link:open falls back to the Link header and <link rel="alternate"> of a page that ignores content negotiation', async () => {
+  const link = 'web+ap://y.test/2026/post/'
+  const target = 'https://y.test/2026/post/'
+  const calls = []
+  const store = createStore(createStorageArea())
+  const resolver = {
+    async resolve (args) {
+      calls.push(['resolve', args])
+      const found = args.objectCandidates.includes('https://y.test/?p=1') ? note : null
+      await store.saveDiscovery(args.pageUrl, found, NOW)
+      return found
+    }
+  }
+  const client = {
+    async alternatesOf (url) { calls.push(['alternatesOf', url]); return { objectCandidates: ['https://y.test/?p=1'], headerLinks: ['https://y.test/?p=2'] } }
+  }
+  const router = createRouter({ store, session: {}, resolver, actions: {}, client, browser: makeBrowser(), now: () => NOW })
+  assert.deepEqual(await router.handle({ type: 'link:open', link }), { resource: note, action: undefined })
+  assert.deepEqual(calls.map(([name, a]) => [name, name === 'resolve' ? a.objectCandidates : a]), [
+    ['resolve', [target]],
+    ['alternatesOf', target],
+    ['resolve', ['https://y.test/?p=1']]
+  ])
+  assert.deepEqual(calls[2][1].headerLinks, ['https://y.test/?p=2'])
+  assert.equal(calls[2][1].pageUrl, link)
 })

@@ -7,14 +7,8 @@ const modules = import(browser.runtime.getURL('src/discovery/html.js'))
 const documentHref = location.href
 
 async function discover () {
-  const { extractCandidates } = await modules
-  const links = location.href === documentHref
-    ? [...document.querySelectorAll('link[rel], a[rel]')].map((el) => ({
-      rel: el.getAttribute('rel'),
-      type: el.getAttribute('type'),
-      href: el.getAttribute('href')
-    }))
-    : []
+  const { extractCandidates, linksOf } = await modules
+  const links = location.href === documentHref ? linksOf(document) : []
   const { objectCandidates, actorCandidates } = extractCandidates(links, document.baseURI)
   console.debug('fedifox: candidates', { objectCandidates, actorCandidates })
   try {

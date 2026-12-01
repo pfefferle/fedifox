@@ -7,7 +7,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
-      globals: { browser: 'readonly', location: 'readonly', fetch: 'readonly', crypto: 'readonly', document: 'readonly', window: 'readonly', navigator: 'readonly', URL: 'readonly', URLSearchParams: 'readonly', Headers: 'readonly', Response: 'readonly', Request: 'readonly', console: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly', structuredClone: 'readonly', TextEncoder: 'readonly', globalThis: 'readonly', process: 'readonly' }
+      globals: { browser: 'readonly', location: 'readonly', fetch: 'readonly', crypto: 'readonly', document: 'readonly', window: 'readonly', navigator: 'readonly', URL: 'readonly', URLSearchParams: 'readonly', Headers: 'readonly', DOMParser: 'readonly', Response: 'readonly', Request: 'readonly', console: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly', structuredClone: 'readonly', TextEncoder: 'readonly', globalThis: 'readonly', process: 'readonly' }
     },
     rules: {
       '@stylistic/indent': ['error', 2],

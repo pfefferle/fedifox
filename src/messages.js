@@ -70,6 +70,14 @@ export function createRouter ({ store, session, resolver, actions, client, brows
       const target = url || await client.webfinger(handle)
       const account = (await store.getSelectedAccount()) || undefined
       resource = await resolver.resolve({ pageUrl: link, objectCandidates: [target], account, fresh: true })
+      // A web page that does not answer content negotiation can still name
+      // its ActivityPub object, like the page in a tab does.
+      if (!resource && url) {
+        const { objectCandidates, headerLinks } = await client.alternatesOf(url)
+        if (objectCandidates.length || headerLinks.length) {
+          resource = await resolver.resolve({ pageUrl: link, objectCandidates, headerLinks, account, fresh: true })
+        }
+      }
     }
     if (!resource) throw new FedifoxError(`${hostOf(url || `https://${handle.split('@')[1]}`)} has no ActivityPub object at this address`, { step: 'link', detail: url || handle })
     return { resource, action }

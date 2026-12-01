@@ -208,3 +208,42 @@ test('a second 401 after the refresh is a FedifoxError with status 401; no refre
   await assert.rejects(plain.fetchObject('https://x.test/a/liked', { account }), (e) => e.status === 401)
   assert.equal(calls.length, 5)
 })
+
+// Node has no DOMParser; this one finds the same <link>/<a rel> attributes.
+const parseHtml = (html) => ({
+  querySelectorAll: () => [...html.matchAll(/<(?:link|a)\b[^>]*>/gi)].map(([tag]) => ({
+    getAttribute: (name) => new RegExp(`\\b${name}="([^"]*)"`, 'i').exec(tag)?.[1] ?? null
+  })).filter((el) => el.getAttribute('rel') !== null)
+})
+
+test('alternatesOf reads the Link header and <link rel="alternate"> of a page, without cookies or bearer', async () => {
+  const { fetch, calls } = createFetchStub({
+    'GET https://y.test/2026/post/': {
+      headers: {
+        'content-type': 'text/html; charset=UTF-8',
+        // WordPress.com sends several Link headers; the alternate is not the first.
+        link: '<https://y.test/wp-json/>; rel="https://api.w.org/", </?p=1>; rel="alternate"; type="application/activity+json", <https://y.test/s>; rel=shortlink'
+      },
+      body: '<html><head><link rel="stylesheet" href="/s.css"><link rel="alternate" type="application/activity+json" href="https://y.test/?p=1"></head></html>'
+    }
+  })
+  const client = createClient({ fetch, parseHtml })
+  assert.deepEqual(await client.alternatesOf('https://y.test/2026/post/'), {
+    objectCandidates: ['https://y.test/?p=1'],
+    headerLinks: ['https://y.test/?p=1']
+  })
+  assert.match(calls[0].headers.get('accept'), /text\/html/)
+  assert.equal(calls[0].headers.get('authorization'), null)
+  assert.equal(calls[0].credentials, 'omit')
+})
+
+test('alternatesOf only parses HTML and treats an unreachable page as having none', async () => {
+  const { fetch } = createFetchStub({
+    'GET https://y.test/json': { headers: { 'content-type': 'application/json', link: '</?p=2>; rel="alternate"; type="application/activity+json"' }, body: '<link rel="alternate" type="application/activity+json" href="/?p=3">' },
+    'GET https://y.test/gone': { status: 404, headers: { 'content-type': 'text/html' }, body: '<link rel="alternate" type="application/activity+json" href="/?p=4">' }
+  })
+  const client = createClient({ fetch, parseHtml })
+  assert.deepEqual(await client.alternatesOf('https://y.test/json'), { objectCandidates: [], headerLinks: ['https://y.test/?p=2'] })
+  assert.deepEqual(await client.alternatesOf('https://y.test/gone'), { objectCandidates: [], headerLinks: [] })
+  assert.deepEqual(await client.alternatesOf('https://z.test/unrouted'), { objectCandidates: [], headerLinks: [] })
+})
