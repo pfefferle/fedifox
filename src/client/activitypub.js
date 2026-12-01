@@ -1,6 +1,8 @@
 import { AP_ACCEPT, AP_CONTENT_TYPE, COLLECTION_PAGE_LIMIT, isApMediaType } from '../constants.js'
 import { FedifoxError } from '../errors.js'
 import { hostOf, originOf } from '../url.js'
+import { extractCandidates, linksOf } from '../discovery/html.js'
+import { headerCandidates } from '../discovery/resolver.js'
 import { hasApi, intentTemplates } from '../intents.js'
 
 // The bearer token is only ever sent to the account's own server: its proxy,
@@ -23,7 +25,7 @@ function itemId (item) {
 
 // onUnauthorized(account) → new access token or null. When set, a 401 on a
 // request that carried the bearer triggers one refresh and one retry.
-export function createClient ({ fetch = globalThis.fetch, getAccessToken = async (account) => account.accessToken, onUnauthorized = null } = {}) {
+export function createClient ({ fetch = globalThis.fetch, getAccessToken = async (account) => account.accessToken, onUnauthorized = null, parseHtml = (html) => new DOMParser().parseFromString(html, 'text/html') } = {}) {
   // Never send the user's site cookies: a page must not be able to make the
   // extension act with the user's session, and logged-in sessions change what
   // servers answer (Mastodon replies 406 to content negotiation with one).
@@ -134,7 +136,21 @@ export function createClient ({ fetch = globalThis.fetch, getAccessToken = async
     return { actorUrl: link.href, intents: intentTemplates(jrd) }
   }
 
+  // The ActivityPub alternates a web page names in its Link header and its
+  // <link rel="alternate"> elements, for a page that does not answer content
+  // negotiation itself. Fetched like any page: no cookies, no bearer.
+  async function alternatesOf (url) {
+    const none = { objectCandidates: [], headerLinks: [] }
+    let res
+    try { res = await request(url, { headers: { Accept: 'text/html' } }, 'alternates') } catch { return none }
+    const base = res.url || url
+    const headerLinks = headerCandidates(res.headers.get('link'), base)
+    if (!res.ok || !/^text\/html\b/i.test(res.headers.get('content-type') || '')) return { ...none, headerLinks }
+    const { objectCandidates } = extractCandidates(linksOf(parseHtml(await res.text())), base)
+    return { objectCandidates, headerLinks }
+  }
+
   const webfinger = async (handle) => (await webfingerAccount(handle)).actorUrl
 
-  return { fetchObject, postActivity, walkCollection, containsId, webfinger, webfingerAccount }
+  return { fetchObject, postActivity, walkCollection, containsId, webfinger, webfingerAccount, alternatesOf }
 }
