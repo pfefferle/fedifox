@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createClient } from '../src/client/activitypub.js'
+import { createClient, bearerAllowed } from '../src/client/activitypub.js'
 import { createFetchStub } from './helpers/fetch-stub.js'
 
 const account = { actorId: 'https://x.test/a', outbox: 'https://x.test/a/outbox', liked: 'https://x.test/a/liked', accessToken: 'tok' }
@@ -246,4 +246,21 @@ test('alternatesOf only parses HTML and treats an unreachable page as having non
   assert.deepEqual(await client.alternatesOf('https://y.test/json'), { objectCandidates: [], headerLinks: ['https://y.test/?p=2'] })
   assert.deepEqual(await client.alternatesOf('https://y.test/gone'), { objectCandidates: [], headerLinks: [] })
   assert.deepEqual(await client.alternatesOf('https://z.test/unrouted'), { objectCandidates: [], headerLinks: [] })
+})
+
+test('webfingerAccount also returns the intents the server publishes', async () => {
+  const { fetch } = createFetchStub({
+    'GET https://y.test/.well-known/webfinger?resource=acct%3Abob%40y.test': { body: { links: [{ rel: 'self', type: 'application/activity+json', href: 'https://y.test/users/bob' }, { rel: 'https://w3id.org/fep/3b86/Follow', template: 'https://y.test/authorize_interaction?uri={object}' }] }, headers: { 'content-type': 'application/jrd+json' } }
+  })
+  const client = createClient({ fetch })
+  assert.deepEqual(await client.webfingerAccount('bob@y.test'), { actorUrl: 'https://y.test/users/bob', intents: { Follow: 'https://y.test/authorize_interaction?uri={object}' } })
+  assert.equal(await client.webfinger('bob@y.test'), 'https://y.test/users/bob')
+})
+
+test('an account without a login never gets an Authorization header', async () => {
+  const connected = { actorId: 'https://x.test/a', handle: 'a@x.test', intents: { Like: 'https://x.test/intents/like?id={object}' } }
+  assert.equal(bearerAllowed(connected, 'https://x.test/a/liked'), false)
+  const { fetch, calls } = createFetchStub({ 'GET https://x.test/a/liked': { body: { type: 'OrderedCollection', orderedItems: [] } } })
+  await createClient({ fetch }).fetchObject('https://x.test/a/liked', { account: connected })
+  assert.equal(calls[0].headers.has('authorization'), false)
 })
