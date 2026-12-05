@@ -6,10 +6,17 @@ import { hostOf } from './url.js'
 import { hasApi, intentLinks } from './intents.js'
 import { intendedButton } from './popup/render.js'
 
-export const ICON_FOUND = 'icons/symbol-color.svg'
-export const ICON_NONE = 'icons/symbol.svg'
+// The icons are those of the manifest, which names SVG files for Firefox and
+// PNG files for Chrome. From the root: a Chrome service worker would look for
+// a relative path next to its own file.
+const rooted = (icon) => typeof icon === 'string' ? `/${icon}` : Object.fromEntries(Object.entries(icon).map(([size, path]) => [size, `/${path}`]))
+export function iconsOf (browser) {
+  const { icons, action } = browser.runtime.getManifest()
+  return { found: rooted(icons), none: rooted(action.default_icon) }
+}
 
-export function createRouter ({ store, session, resolver, actions, client, browser, now = () => Date.now() }) {
+export function createRouter ({ store, session, resolver, actions, client, browser, now = () => Date.now(), iconChanged = () => {} }) {
+  const { found: ICON_FOUND, none: ICON_NONE } = iconsOf(browser)
   // Per-tab state lives in memory only; Firefox suspends the event page after
   // ~30 s idle and restarts it with empty maps, so every read falls back to
   // the discovery cache keyed by the tab's URL, and failing that asks the
@@ -26,15 +33,16 @@ export function createRouter ({ store, session, resolver, actions, client, brows
 
   // Two indicators: the toolbar symbol turns coloured, and a page action
   // appears in the address bar, when the page has an ActivityPub object.
+  // Chrome has no page action.
   async function setIcon (tabId, resource) {
     try {
       await browser.action.setIcon({ tabId, path: resource ? ICON_FOUND : ICON_NONE })
-      if (!browser.pageAction) console.warn('fedifox: pageAction API unavailable')
-      else if (resource) await browser.pageAction.show(tabId)
-      else await browser.pageAction.hide(tabId)
+      if (resource) await browser.pageAction?.show(tabId)
+      else await browser.pageAction?.hide(tabId)
     } catch (e) {
       console.warn('fedifox: could not update icons for tab', tabId, e?.message)
     }
+    iconChanged(tabId)
   }
 
   async function requireAccount () {

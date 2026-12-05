@@ -4,7 +4,7 @@ import { createClient } from './client/activitypub.js'
 import { createSession } from './auth/session.js'
 import { createResolver } from './discovery/resolver.js'
 import { createActions } from './actions.js'
-import { createRouter, ICON_NONE } from './messages.js'
+import { createRouter, iconsOf } from './messages.js'
 
 const store = createStore(browser.storage.local)
 // No request made by the extension carries the user's site cookies — not
@@ -13,14 +13,23 @@ const fetchWithoutCookies = (url, init = {}) => fetch(url, { credentials: 'omit'
 // The session uses a plain client (login has no token yet); everything else
 // goes through a client that refreshes tokens transparently.
 const session = createSession({ store, client: createClient({ fetch: fetchWithoutCookies }), browser, oauth, fetch: fetchWithoutCookies })
+// A service worker (Chrome) has no DOMParser: there an offscreen document
+// reads the links of a page.
+const htmlLinks = globalThis.DOMParser ? undefined : async (html) => {
+  if (!await browser.offscreen.hasDocument()) {
+    await browser.offscreen.createDocument({ url: 'src/offscreen.html', reasons: ['DOM_PARSER'], justification: 'Read the <link> elements of a page a fediverse link points to.' })
+  }
+  return browser.runtime.sendMessage({ type: 'offscreen:links', html })
+}
 const client = createClient({
   fetch: fetchWithoutCookies,
+  htmlLinks,
   getAccessToken: (account) => session.ensureFreshToken(account),
   onUnauthorized: (account) => session.forceRefresh(account)
 })
 const resolver = createResolver({ client, store })
 const actions = createActions({ client, store })
-const router = createRouter({ store, session, resolver, actions, client, browser })
+const router = createRouter({ store, session, resolver, actions, client, browser, iconChanged: () => syncMenu() })
 
 browser.runtime.onMessage.addListener((message, sender) => router.handle(message, sender))
 
@@ -49,8 +58,9 @@ browser.tabs.onUpdated.addListener((tabId, info) => {
     // so only the tab's resolved resource is cleared here — the Link header
     // captured by onHeadersReceived (which fires in between) must survive.
     router.clearResource(tabId)
-    browser.action.setIcon({ tabId, path: ICON_NONE }).catch(() => {})
+    browser.action.setIcon({ tabId, path: iconsOf(browser).none }).catch(() => {})
     browser.pageAction?.hide(tabId)
+    syncMenu()
   }
 })
 
@@ -62,11 +72,26 @@ const MENU = [
 browser.runtime.onInstalled.addListener(() => {
   for (const item of MENU) browser.contextMenus.create({ id: item.id, title: item.title, contexts: ['page'], visible: false })
 })
-browser.contextMenus.onShown.addListener(async (info, tab) => {
+const showMenu = async (tab) => {
   const visible = Boolean(tab?.id != null && await router.hasResource(tab.id))
   for (const item of MENU) await browser.contextMenus.update(item.id, { visible })
-  await browser.contextMenus.refresh()
-})
+}
+// Firefox asks when the menu opens. Chrome cannot, so there the items follow
+// the tab that is in front: whenever its icon changes, and when another tab
+// or window comes to the front.
+let syncMenu = () => {}
+if (browser.contextMenus.onShown) {
+  browser.contextMenus.onShown.addListener(async (info, tab) => {
+    await showMenu(tab)
+    await browser.contextMenus.refresh()
+  })
+} else {
+  syncMenu = () => browser.tabs.query({ active: true, lastFocusedWindow: true })
+    .then(([tab]) => showMenu(tab))
+    .catch((e) => console.debug('fedifox: could not update the menu', e?.message))
+  browser.tabs.onActivated.addListener(syncMenu)
+  browser.windows.onFocusChanged.addListener(syncMenu)
+}
 browser.contextMenus.onClicked.addListener(async (info, tab) => {
   const item = MENU.find((m) => m.id === info.menuItemId)
   if (!item || !tab?.id) return

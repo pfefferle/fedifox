@@ -21,7 +21,10 @@ function makeBrowser ({ tabs = {}, openPopup = async () => {} } = {}) {
       setPopup: async (o) => { popups.push(['setPopup', o]) },
       openPopup: async (o) => { popups.push(['openPopup', o]); await openPopup(o) }
     }, pageAction: { show: async (tabId) => icons.push({ tabId, shown: true }), hide: async (tabId) => icons.push({ tabId, shown: false }) },
-    runtime: { getURL: (path) => `moz-extension://fedifox/${path}` },
+    runtime: {
+      getURL: (path) => `moz-extension://fedifox/${path}`,
+      getManifest: () => ({ icons: { 48: 'found.svg' }, action: { default_icon: 'none.svg' } })
+    },
     tabs: {
       async update (tabId, props) { sent.push([tabId, props]) },
       async get (tabId) { if (!tabs[tabId]) throw new Error(`Invalid tab ID: ${tabId}`); return { id: tabId, ...tabs[tabId] } },
@@ -65,7 +68,7 @@ test('page:discovered resolves, caches per tab and switches the icon', async () 
   assert.deepEqual(res, { ok: true })
   assert.equal(calls[0][1].pageUrl, 'https://y.test/page')
   assert.equal(calls[0][1].fresh, true)
-  assert.deepEqual(browser.icons.at(-2), { tabId: 7, path: 'icons/symbol-color.svg' })
+  assert.deepEqual(browser.icons.at(-2), { tabId: 7, path: { 48: '/found.svg' } })
   assert.deepEqual(browser.icons.at(-1), { tabId: 7, shown: true })
   assert.deepEqual(await router.handle({ type: 'tab:resource', tabId: 7 }), { resource: note })
   assert.deepEqual(await router.handle({ type: 'tab:resource', tabId: 8 }), { resource: null })
@@ -128,7 +131,7 @@ test('a page:discovered that resolves after the tab navigated away does not resu
   const res = await router.handle({ type: 'page:discovered', url: 'https://y.test/page', objectCandidates: [], actorCandidates: [] }, { tab: { id: 7 } })
   assert.deepEqual(res, { ok: true })
   assert.deepEqual(await router.handle({ type: 'tab:resource', tabId: 7 }), { resource: null })
-  assert.ok(!browser.icons.some((i) => i.tabId === 7 && (i.path === 'icons/symbol-color.svg' || i.shown === true)))
+  assert.ok(!browser.icons.some((i) => i.tabId === 7 && (i.path?.[48] === '/found.svg' || i.shown === true)))
 })
 
 test('after an event-page restart the resource is restored from the discovery cache', async () => {
@@ -269,7 +272,7 @@ test('an in-page (pushState) navigation clears the tab and asks the content scri
   await router.handle({ type: 'page:discovered', url: 'https://m.test/@alice/1', objectCandidates: ['https://m.test/users/alice/statuses/1'], actorCandidates: [] }, { tab: { id: 7 } })
   router.recordHeaderLinks(7, '<https://m.test/users/alice/statuses/1>; rel="alternate"; type="application/activity+json"', 'https://m.test/@alice/1')
   await router.tabNavigated(7)
-  assert.deepEqual(browser.icons.at(-2), { tabId: 7, path: 'icons/symbol.svg' })
+  assert.deepEqual(browser.icons.at(-2), { tabId: 7, path: '/none.svg' })
   assert.deepEqual(browser.icons.at(-1), { tabId: 7, shown: false })
   assert.deepEqual(browser.sent.at(-1), [7, { type: 'page:rediscover' }])
   // the Link header of the previous document must not leak into the new discovery

@@ -10,10 +10,13 @@
     "lint": "eslint src test scripts",
     "start": "web-ext run --source-dir .",
     "build": "web-ext build --source-dir . --artifacts-dir dist --overwrite-dest --ignore-files docs node_modules test scripts dist .profile eslint.config.js package-lock.json amo-metadata.json",
+    "build:chrome": "node scripts/chrome.js && web-ext build --source-dir dist/chrome --artifacts-dir dist --overwrite-dest --filename fedifox-chrome-{version}.zip",
+    "start:chrome": "node scripts/chrome.js && web-ext run --source-dir dist/chrome --target chromium",
     "vendor": "node scripts/vendor.js",
     "start:persist": "web-ext run --source-dir . --firefox-profile ./.profile --profile-create-if-missing --keep-profile-changes"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@stylistic/eslint-plugin": "^5.0.0",
     "eslint": "^10.11.0",
     "oauth4webapi": "3.8.8",
