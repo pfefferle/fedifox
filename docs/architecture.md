@@ -200,6 +200,14 @@ own object.
   the tab to `popup.html?link=…`, the popup as a page. A registration is
   static and cannot depend on a login. `acct:` and `fedi:` cannot be
   registered in Firefox and only work through the click take-over.
+- **Web actions** ([indieweb.org/webactions](https://indieweb.org/webactions)):
+  a click inside `<indie-action do="…" with="…">` is taken over the same way.
+  The content script resolves `with` like an `href` (without one the action
+  is about the page itself) and passes the element on as the link
+  `web+action:do?with=…`. Only for the verbs below: the element wraps the
+  page's own way to do the same, which keeps every other verb (`bookmark`,
+  `post`, `tip`, …). `web+action` is not a registered protocol; indie-config
+  uses that scheme to load a configuration, which FediFox does not do.
 - **Before Firefox 149** `action.openPopup()` needs a user gesture; when it is
   refused the tab is sent to the popup as a page instead.
 
@@ -216,6 +224,7 @@ tab.
 | `web+activitypub:host/path?intent=…` (FEP-07d7, withdrawn) | `https://host/path` without `intent` | from `intent` |
 | `web+activitypub:Type?object=…` ([activitypub-schema](https://github.com/activitypub-schema/proposal/blob/main/PROPOSAL.md)) | `object`, or `inReplyTo` for `Create` | from `Type` |
 | `web+follow:` / `web+like:` / `web+share:` + address | the address, percent-encoded or not | the scheme |
+| `web+action:do?with=…` (from `<indie-action>`) | `with` | `follow`, `like` / `favorite`, `repost` (share), `reply`; any other verb is rejected |
 | `acct:user@host` | handle → WebFinger | — |
 | `fedi://user@host/` ([fedi-uri](https://github.com/timbray/fedi-uri)) | handle → WebFinger | — |
 

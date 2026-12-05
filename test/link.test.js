@@ -32,7 +32,14 @@ const LINKS = [
   { scheme: 'acct', link: 'acct:bob@y.test', handle: 'bob@y.test' },
   { scheme: 'acct', link: 'ACCT:bob@y.test', handle: 'bob@y.test' },
   { scheme: 'fedi', link: 'fedi://bob@y.test/', handle: 'bob@y.test' },
-  { scheme: 'fedi', link: 'fedi://bob@y.test', handle: 'bob@y.test' }
+  { scheme: 'fedi', link: 'fedi://bob@y.test', handle: 'bob@y.test' },
+  // indieweb.org/webactions: an <indie-action do with> element, as the content
+  // script hands it over. Deliberately not a registered protocol.
+  { scheme: 'web+action', verb: 'follow', link: 'web+action:follow?with=https%3A%2F%2Fy.test%2Fusers%2Fbob', url: 'https://y.test/users/bob', action: 'follow' },
+  { scheme: 'web+action', verb: 'like', link: 'web+action:like?with=https%3A%2F%2Fy.test%2Fposts%2F1%3Fa%3D1%26b%3D2', url: 'https://y.test/posts/1?a=1&b=2', action: 'like' },
+  { scheme: 'web+action', verb: 'favorite', link: 'web+action:Favorite?with=https%3A%2F%2Fy.test%2Fposts%2F1', url: 'https://y.test/posts/1', action: 'like' },
+  { scheme: 'web+action', verb: 'repost', link: 'web+action:repost?with=https%3A%2F%2Fy.test%2Fposts%2F1', url: 'https://y.test/posts/1', action: 'share' },
+  { scheme: 'web+action', verb: 'reply', link: 'web+action:reply?with=https%3A%2F%2Fy.test%2Fposts%2F1', url: 'https://y.test/posts/1', action: 'reply' }
 ]
 
 test('parseLink turns every supported link form into an address and an action', () => {
@@ -64,6 +71,13 @@ test('parseLink rejects what it cannot turn into a web address or a handle', () 
     'web+activitypub:Create?content=hello',
     'web+activitypub:Create?object=https%3A%2F%2Fy.test%2Fposts%2F1',
     'web+activitypub:Like?inReplyTo=https%3A%2F%2Fy.test%2Fposts%2F1',
+    // A web action with a verb FediFox has no action for stays with the page.
+    'web+action:bookmark?with=https%3A%2F%2Fy.test%2Fposts%2F1',
+    'web+action:tip?with=https%3A%2F%2Fy.test%2Fposts%2F1',
+    'web+action:block?with=https%3A%2F%2Fy.test%2Fusers%2Fbob',
+    'web+action:like',
+    'web+action:like?with=javascript%3Aalert(1)',
+    'web+action://y.test/posts/1',
     'acct:',
     'acct:bob',
     'fedi://bob@y.test/111506589124254741',
@@ -95,4 +109,15 @@ test('the content script takes over exactly the schemes parseLink knows', () => 
   const source = readFileSync(new URL('../src/content.js', import.meta.url), 'utf8')
   const hooked = JSON.parse(/const LINKS = (\[[^\]]+\])/.exec(source)[1].replaceAll("'", '"'))
   assert.deepEqual([...hooked].sort(), [...new Set(LINKS.map((l) => l.scheme))].sort())
+})
+
+// Same copy for the verbs of <indie-action>: one missing there is never taken
+// over, one too many takes the click away from the element's own fallback.
+test('the content script takes over exactly the web action verbs parseLink knows', () => {
+  const source = readFileSync(new URL('../src/content.js', import.meta.url), 'utf8')
+  const hooked = JSON.parse(/const VERBS = (\[[^\]]+\])/.exec(source)[1].replaceAll("'", '"'))
+  assert.deepEqual([...hooked].sort(), LINKS.filter((l) => l.verb).map((l) => l.verb).sort())
+  for (const verb of hooked) {
+    assert.ok(parseLink(`web+action:${verb}?with=https%3A%2F%2Fy.test%2Fposts%2F1`).action, verb)
+  }
 })

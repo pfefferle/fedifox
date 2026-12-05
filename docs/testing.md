@@ -30,6 +30,7 @@ Serve `docs/test-links.md` as a page with clickable links (GitHub removes the `h
 - [ ] Click a `web+follow:` / `?intent=follow` link → only **Follow** is offered, not focused; pressing Enter or Space does nothing; a click follows.
 - [ ] Click a `web+like:` link for a post that is already liked → **Unlike** shows, all buttons show.
 - [ ] Click an `intent=create` link → compose box is open; Send creates the reply to the link's target.
+- [ ] Click the link inside an `<indie-action do="like" with="…">` (HTML in `docs/test-links.md`) → only **Like** is offered for the `with` target; inside `do="bookmark"` the link is followed as usual.
 - [ ] Click an `intent=block` link → the card opens, all buttons show.
 - [ ] Click an `acct:` and a `fedi://user@host/` link → popup with the actor card.
 - [ ] Logged out (reload the page first): click an `acct:` link → FediFox does not react; click a `web+…` link → Firefox opens the popup as a page with only the connect form; after connecting, the card shows.

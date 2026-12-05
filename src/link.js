@@ -6,6 +6,9 @@ import { FedifoxError } from './errors.js'
 const ACTIONS = { follow: 'follow', like: 'like', announce: 'share', create: 'reply' }
 const actionOf = (activity) => ACTIONS[String(activity || '').toLowerCase()]
 
+// What an <indie-action do="…"> may ask for (indieweb.org/webactions).
+const VERBS = { follow: 'follow', like: 'like', favorite: 'like', repost: 'share', reply: 'reply' }
+
 const invalid = (link) => new FedifoxError('This link does not lead to a fediverse address', { step: 'link', detail: String(link).slice(0, 200) })
 
 // An address is either a web URL or an acct: URI that WebFinger resolves.
@@ -64,6 +67,17 @@ const SCHEMES = {
   'web+follow': actionScheme('follow'),
   'web+like': actionScheme('like'),
   'web+share': actionScheme('share'),
+  // indieweb.org/webactions: `do?with=…`, the form the content script gives
+  // an <indie-action do with> element. The element wraps the page's own way
+  // to do the same, so a verb without an action here is not opened, but
+  // rejected: the click then stays with the page.
+  'web+action': (rest, link) => {
+    const verb = /^([a-z]+)\?(.*)$/is.exec(rest)
+    const name = verb?.[1].toLowerCase()
+    const target = new URLSearchParams(verb?.[2] || '').get('with')
+    if (!name || !Object.hasOwn(VERBS, name) || !target) throw invalid(link)
+    return { ...address(target, link), action: VERBS[name] }
+  },
   acct: (rest, link) => ({ ...address(`acct:${rest}`, link), action: undefined }),
   // Tim Bray's draft: only the account form says where to look; a post id
   // has no defined way to become a URL.

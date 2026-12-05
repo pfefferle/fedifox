@@ -88,6 +88,31 @@ Like the post first, then open a like link again.
 | [fedi://pfefferle@notiz.blog/111506589124254741](fedi://pfefferle@notiz.blog/111506589124254741) | Nothing opens (a post id cannot be resolved) |
 | [fedi://hashtag/fediverse](fedi://hashtag/fediverse) | Nothing opens |
 
+## Web actions
+
+[Web actions](https://indieweb.org/webactions) are elements, not links, and
+Markdown drops them; put these into an HTML page. Clicking the link inside
+opens the popup instead of following the link.
+
+```html
+<indie-action do="follow" with="https://notiz.blog/author/matthias-pfefferle/"><a href="https://notiz.blog/author/matthias-pfefferle/">Follow</a></indie-action>
+<indie-action do="like" with="https://notiz.blog/?p=60600"><a href="https://notiz.blog/?p=60600">Like</a></indie-action>
+<indie-action do="favorite" with="https://notiz.blog/?p=60600"><a href="https://notiz.blog/?p=60600">Favorite</a></indie-action>
+<indie-action do="repost" with="https://notiz.blog/?p=60600"><a href="https://notiz.blog/?p=60600">Repost</a></indie-action>
+<indie-action do="reply" with="https://notiz.blog/?p=60600"><a href="https://notiz.blog/?p=60600">Reply</a></indie-action>
+<indie-action do="like"><a href="https://example.com/">Like this page</a></indie-action>
+<indie-action do="bookmark" with="https://notiz.blog/?p=60600"><a href="https://notiz.blog/?p=60600">Bookmark</a></indie-action>
+```
+
+| `do` | Expected |
+|---|---|
+| `follow` | Actor card, only **Follow** |
+| `like`, `favorite` | Post card, only **Like** |
+| `repost` | Post card, only **Share** |
+| `reply` | Post card, only **Reply**, compose box open |
+| `like` without `with` | The page's own object, only **Like** |
+| `bookmark` (any other verb) | Not taken over, the link inside is followed |
+
 ## Not handled
 
 `ap://did:key:…` (FEP-ef61) needs a gateway that a bare link does not name,
