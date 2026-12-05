@@ -14,7 +14,9 @@ and a sibling of the Social Web Foundation's
 
 It also reacts to fediverse links (`web+ap:`, `web+activitypub:`,
 `web+follow:`, `web+like:`, `web+share:`, `acct:`, `fedi:`): while you are
-logged in, a click opens the popup over the page you are on. See
+logged in, a click opens the popup over the page you are on. The same goes
+for [web actions](https://indieweb.org/webactions): a click inside an
+`<indie-action do="like" with="…">` opens the popup for that action. See
 [docs/test-links.md](docs/test-links.md) for every supported form.
 
 A server without the ActivityPub API can still be connected when it publishes
