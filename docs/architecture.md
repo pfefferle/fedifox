@@ -10,7 +10,7 @@ content script (every page, document_idle)
                      and rel=me links → {url, objectCandidates, actorCandidates}
         │ runtime.sendMessage
         ▼
-background (MV3 event page, type: module)
+background (MV3 event page, type: module; a service worker in Chrome)
   discovery/resolver.js   merges HTML links, HTTP Link header
                           (webRequest.onHeadersReceived), conneg fallback;
                           fetches + classifies the resource; caches per tab
@@ -342,12 +342,41 @@ Numbers refer to issues in the SWF repo.
 | 15, 16 | "Open in …" | replaced by copy-link; no home-server web UI is assumed |
 
 
+## Chrome
+
+There is one source tree. `scripts/chrome.js` builds the Chrome add-on into
+`dist/chrome`: a copy of `src/`, the icons as PNG files, and a manifest
+derived from `manifest.json` (`chromeManifest()`). The code does not ask which
+browser it runs in, it asks for the API it is about to use.
+
+| | Firefox | Chrome |
+|---|---|---|
+| Background | event page (`background.scripts`) | service worker, the same `src/background.js` |
+| Icons | the SVG files | PNG files in 16, 32, 48 and 128 px, rendered from the SVG files by the build |
+| Icon in the address bar | `page_action` | none, only the toolbar symbol changes |
+| HTML of a link's page | `DOMParser` in the background | `src/offscreen.js`, an offscreen document (`offscreen` permission), asked with `offscreen:links` |
+| Context menu | asked when the menu opens (`contextMenus.onShown`) | follows the tab in front: updated when its icon changes and when a tab or window comes to the front |
+| Registered protocols | `protocol_handlers` | none: Chrome wants an absolute `chrome-extension://<id>/…` address, and the id is not fixed without a `key` in the manifest. Fediverse links work as clicks while logged in. |
+| Redirect URL of the login | derived from the add-on id | `https://<extension id>.chromiumapp.org/` |
+
+The icon paths come from the manifest (`iconsOf()` in `src/messages.js`), so
+each build sets its own files. They are written from the root (`/icons/…`),
+because a Chrome service worker resolves a relative path against its own file.
+
+Chrome 157 is the minimum: the `browser` namespace is there since 148, and
+since 157 a service worker can write to the clipboard ("Copy fediverse link"
+in the context menu).
+
+`test/chrome.test.js` lists what the Chrome manifest does with every key of
+`manifest.json`; a new key fails there until it is decided.
+
 ## Module map
 
 | File | Responsibility |
 |---|---|
 | `manifest.json` | MV3 manifest, permissions, add-on id |
 | `package.json`, `eslint.config.js`, `scripts/vendor.js` | tooling |
+| `scripts/chrome.js` | `chromeManifest()` and the build of `dist/chrome` |
 | `src/constants.js` | media types, AS2 IRIs, OAuth constants, limits |
 | `src/errors.js` | `FedifoxError` + `describeError()` |
 | `src/state/storage.js` | `createStore(area)` — typed accessors over `browser.storage.local` |
@@ -364,6 +393,7 @@ Numbers refer to issues in the SWF repo.
 | `src/messages.js` | `createRouter()` — message router wiring background state to popup/content requests |
 | `src/content.js` | DOM → `page:discovered` message; click take-over for fediverse links |
 | `src/background.js` | wiring: message router, webRequest header capture, icon state, context menus |
+| `src/offscreen.html`, `offscreen.js` | Chrome only: reads the links of an HTML page for the service worker |
 | `src/popup/popup.html`, `popup.js`, `popup.css`, `render.js` | UI |
 | `test/helpers/fetch-stub.js`, `test/helpers/storage-stub.js` | test doubles |
 | `test/*.test.js` | one per module |

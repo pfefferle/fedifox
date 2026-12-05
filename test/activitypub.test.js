@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createClient, bearerAllowed } from '../src/client/activitypub.js'
 import { createFetchStub } from './helpers/fetch-stub.js'
+import { linksOf } from '../src/discovery/html.js'
 
 const account = { actorId: 'https://x.test/a', outbox: 'https://x.test/a/outbox', liked: 'https://x.test/a/liked', accessToken: 'tok' }
 
@@ -210,7 +211,8 @@ test('a second 401 after the refresh is a FedifoxError with status 401; no refre
 })
 
 // Node has no DOMParser; this one finds the same <link>/<a rel> attributes.
-const parseHtml = (html) => ({
+// Asynchronous, like the offscreen document that parses in Chrome.
+const htmlLinks = async (html) => linksOf({
   querySelectorAll: () => [...html.matchAll(/<(?:link|a)\b[^>]*>/gi)].map(([tag]) => ({
     getAttribute: (name) => new RegExp(`\\b${name}="([^"]*)"`, 'i').exec(tag)?.[1] ?? null
   })).filter((el) => el.getAttribute('rel') !== null)
@@ -227,7 +229,7 @@ test('alternatesOf reads the Link header and <link rel="alternate"> of a page, w
       body: '<html><head><link rel="stylesheet" href="/s.css"><link rel="alternate" type="application/activity+json" href="https://y.test/?p=1"></head></html>'
     }
   })
-  const client = createClient({ fetch, parseHtml })
+  const client = createClient({ fetch, htmlLinks })
   assert.deepEqual(await client.alternatesOf('https://y.test/2026/post/'), {
     objectCandidates: ['https://y.test/?p=1'],
     headerLinks: ['https://y.test/?p=1']
@@ -242,7 +244,7 @@ test('alternatesOf only parses HTML and treats an unreachable page as having non
     'GET https://y.test/json': { headers: { 'content-type': 'application/json', link: '</?p=2>; rel="alternate"; type="application/activity+json"' }, body: '<link rel="alternate" type="application/activity+json" href="/?p=3">' },
     'GET https://y.test/gone': { status: 404, headers: { 'content-type': 'text/html' }, body: '<link rel="alternate" type="application/activity+json" href="/?p=4">' }
   })
-  const client = createClient({ fetch, parseHtml })
+  const client = createClient({ fetch, htmlLinks })
   assert.deepEqual(await client.alternatesOf('https://y.test/json'), { objectCandidates: [], headerLinks: ['https://y.test/?p=2'] })
   assert.deepEqual(await client.alternatesOf('https://y.test/gone'), { objectCandidates: [], headerLinks: [] })
   assert.deepEqual(await client.alternatesOf('https://z.test/unrouted'), { objectCandidates: [], headerLinks: [] })

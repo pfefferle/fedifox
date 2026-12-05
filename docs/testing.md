@@ -62,3 +62,15 @@ Serve `docs/test-links.md` as a page with clickable links (GitHub removes the `h
 - [ ] Invalidate the refresh token server-side → popup shows "(login required)" and disables actions.
 - [ ] Stop the server, then act → "Could not reach …", account is NOT marked "(login required)"; start it again and the next action works.
 - [ ] Revoke only the access token server-side → the next action gets a 401, refreshes once and succeeds.
+
+## Chrome
+Build with `npm run build:chrome` and load `dist/chrome` unpacked in Chrome 157 or newer.
+- [ ] `chrome://extensions` shows no error for FediFox; the toolbar symbol is the grey PNG.
+- [ ] Open a Mastodon status page → the toolbar symbol turns coloured; the popup shows the card.
+- [ ] Log in → the authorization window opens and comes back to `https://<extension id>.chromiumapp.org/`.
+- [ ] Like, share, follow and reply from the popup.
+- [ ] Right click on a page with an object → the three FediFox items show; on a page without one they do not, also after switching tabs.
+- [ ] "Copy fediverse link" in the context menu puts the object id on the clipboard.
+- [ ] Logged in: click a `web+follow:` link and the link inside an `<indie-action>` → the popup opens over the page.
+- [ ] Click a fediverse link to a page that only has `<link rel="alternate">` → the card shows (the offscreen document read the page).
+- [ ] After a minute without use (the service worker has stopped), the popup still shows the page's object.
