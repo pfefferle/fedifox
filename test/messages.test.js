@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRouter } from '../src/messages.js'
+import { createResolver } from '../src/discovery/resolver.js'
 import { createStore } from '../src/state/storage.js'
 import { FedifoxError } from '../src/errors.js'
 import { createStorageArea } from './helpers/storage-stub.js'
@@ -321,6 +323,70 @@ test('link:open falls back to the Link header and <link rel="alternate"> of a pa
   ])
   assert.deepEqual(calls[2][1].headerLinks, ['https://y.test/?p=2'])
   assert.equal(calls[2][1].pageUrl, link)
+})
+
+// The account is only a better way to reach an object: its proxy, or its token
+// on its own server. When that way fails (token expired, proxy refuses), a
+// public object must still open. A tab has this through its page URL; a link
+// is not an address, so its target is asked instead.
+function linkRouter ({ fetchObject, selected = account }) {
+  const store = createStore(createStorageArea())
+  const requests = []
+  const client = {
+    async fetchObject (url, { account } = {}) { requests.push([url, Boolean(account)]); return fetchObject(url, account) },
+    async webfinger () { return 'https://y.test/users/bob' },
+    async alternatesOf () { return { objectCandidates: [], headerLinks: [] } }
+  }
+  const resolver = createResolver({ client, store, now: () => NOW })
+  const router = createRouter({ store, session: {}, resolver, actions: {}, client, browser: makeBrowser(), now: () => NOW })
+  return { router, requests, ready: selected ? store.saveAccount(selected) : Promise.resolve() }
+}
+
+test('every link form still opens a public object when the account cannot fetch it', async () => {
+  const post = 'https://y.test/posts/1'
+  const actor = 'https://y.test/users/bob'
+  const forms = {
+    'web+ap': ['web+ap://y.test/posts/1', post],
+    'web+activitypub': ['web+activitypub:y.test/posts/1?intent=like', post],
+    'web+follow': ['web+follow:https://y.test/users/bob', actor],
+    'web+like': ['web+like:https://y.test/posts/1', post],
+    'web+share': ['web+share:https://y.test/posts/1', post],
+    'web+action': ['web+action:like?with=https%3A%2F%2Fy.test%2Fposts%2F1', post],
+    acct: ['acct:bob@y.test', actor],
+    fedi: ['fedi://bob@y.test', actor]
+  }
+  // Every scheme the content script takes over is decided here.
+  const source = readFileSync(new URL('../src/content.js', import.meta.url), 'utf8')
+  const hooked = JSON.parse(/const LINKS = (\[[^\]]+\])/.exec(source)[1].replaceAll("'", '"'))
+  assert.deepEqual(Object.keys(forms).sort(), [...hooked].sort())
+
+  const docs = { [post]: { id: post, type: 'Note' }, [actor]: { id: actor, type: 'Person', preferredUsername: 'bob' } }
+  const failures = [
+    new FedifoxError('Session for a@x.test expired — log in again', { step: 'refresh-token' }),
+    new FedifoxError('x.test answered 401', { step: 'fetch-object', status: 401 })
+  ]
+  for (const failure of failures) {
+    for (const [scheme, [link, target]] of Object.entries(forms)) {
+      const { router, requests, ready } = linkRouter({ fetchObject: async (url, acc) => { if (acc) throw failure; return docs[url] } })
+      await ready
+      const res = await router.handle({ type: 'link:open', link })
+      assert.equal(res.resource?.id, target, `${scheme}: ${failure.message}`)
+      assert.deepEqual(requests[0], [target, true], scheme)
+      assert.ok(requests.some(([url, withAccount]) => url === target && !withAccount), scheme)
+    }
+  }
+})
+
+test('link:open says what the target answered when nothing could be read', async () => {
+  const gone = new FedifoxError('y.test answered 404', { step: 'fetch-object', status: 404 })
+  for (const selected of [account, null]) {
+    const { router, ready } = linkRouter({ selected, fetchObject: async (url, acc) => { throw acc ? new FedifoxError('Session for a@x.test expired — log in again', { step: 'refresh-token' }) : gone } })
+    await ready
+    const res = await router.handle({ type: 'link:open', link: 'web+ap://y.test/gone' })
+    assert.equal(res.error.step, 'link')
+    assert.equal(res.error.message, 'y.test answered 404')
+    assert.equal(res.error.detail, 'https://y.test/gone')
+  }
 })
 
 const connected = { actorId: 'https://m.test/users/a', handle: 'a@m.test', name: 'A', intents: { Like: 'https://m.test/intents/like?id={object}', Follow: 'https://m.test/authorize_interaction?uri={object}' }, needsReauth: false }

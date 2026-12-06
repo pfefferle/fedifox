@@ -83,7 +83,7 @@ Like the post first, then open a like link again.
 | [web+follow:javascript:alert(1)](web+follow:javascript:alert(1)) | "This link does not lead to a fediverse address" |
 | [web+like:file:///etc/passwd](web+like:file:///etc/passwd) | Same error |
 | [web+activitypub:Create?content=hello](web+activitypub:Create?content=hello) | Same error (a new post has no object to show) |
-| [web+ap://example.com/](web+ap://example.com/) | "example.com has no ActivityPub object at this address" |
+| [web+ap://example.com/](web+ap://example.com/) | "example.com did not return an ActivityPub document" |
 | [acct:nobody@example.com](acct:nobody@example.com) | WebFinger error for example.com |
 | [fedi://pfefferle@notiz.blog/111506589124254741](fedi://pfefferle@notiz.blog/111506589124254741) | Nothing opens (a post id cannot be resolved) |
 | [fedi://hashtag/fediverse](fedi://hashtag/fediverse) | Nothing opens |
@@ -102,6 +102,7 @@ opens the popup instead of following the link.
 <indie-action do="reply" with="https://notiz.blog/?p=60600"><a href="https://notiz.blog/?p=60600">Reply</a></indie-action>
 <indie-action do="like"><a href="https://example.com/">Like this page</a></indie-action>
 <indie-action do="bookmark" with="https://notiz.blog/?p=60600"><a href="https://notiz.blog/?p=60600">Bookmark</a></indie-action>
+<indie-action do="follow" with="https://notiz.blog/author/matthias-pfefferle/"><button onclick="event.preventDefault(); this.textContent = 'the page handled it'">Follow (the page has its own script)</button></indie-action>
 ```
 
 | `do` | Expected |

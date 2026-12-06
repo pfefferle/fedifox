@@ -78,20 +78,30 @@ export function createRouter ({ store, session, resolver, actions, client, brows
   async function linkResource (link, { fresh = false } = {}) {
     const { url, handle, action } = parseLink(link)
     let resource = fresh ? undefined : await store.getDiscovery(link, now())
+    let unread
     if (resource === undefined) {
       const target = url || await client.webfinger(handle)
       const account = (await store.getSelectedAccount()) || undefined
-      resource = await resolver.resolve({ pageUrl: link, objectCandidates: [target], account, fresh: true })
+      // The account is a better way to an object (its proxy, its token on its
+      // own server), not the only one: when that fails, the object is asked
+      // for without it. A tab has this in its page URL, a link is no address.
+      const failures = []
+      const resolve = async (candidates) =>
+        (account && await resolver.resolve({ pageUrl: link, ...candidates, account, fresh: true })) ||
+        resolver.resolve({ pageUrl: link, ...candidates, fresh: true, failures })
+      resource = await resolve({ objectCandidates: [target] })
       // A web page that does not answer content negotiation can still name
       // its ActivityPub object, like the page in a tab does.
       if (!resource && url) {
         const { objectCandidates, headerLinks } = await client.alternatesOf(url)
         if (objectCandidates.length || headerLinks.length) {
-          resource = await resolver.resolve({ pageUrl: link, objectCandidates, headerLinks, account, fresh: true })
+          resource = await resolve({ objectCandidates, headerLinks })
         }
       }
+      unread = failures.find((failure) => failure.url === target)?.message
     }
-    if (!resource) throw new FedifoxError(`${hostOf(url || `https://${handle.split('@')[1]}`)} has no ActivityPub object at this address`, { step: 'link', detail: url || handle })
+    // What the target itself answered says more than "nothing here".
+    if (!resource) throw new FedifoxError(unread || `${hostOf(url || `https://${handle.split('@')[1]}`)} has no ActivityPub object at this address`, { step: 'link', detail: url || handle })
     return { resource, action }
   }
 
