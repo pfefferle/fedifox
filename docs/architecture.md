@@ -192,7 +192,8 @@ own object.
   (`action.openPopup()`) and sets the popup back, so the next click on the
   toolbar icon shows the page again. This only happens while an account is
   usable (`link:hooked`), only for real clicks (`isTrusted`), and not when the
-  page handled the click itself.
+  page handled the click itself (it cancelled it before the listener on the
+  document saw it).
 - **Registered protocols** (`protocol_handlers` in `manifest.json`): `web+ap`,
   `web+activitypub`, `web+follow`, `web+like`, `web+share`. They cover what a
   content script cannot see — the address bar, links from other applications,
@@ -201,8 +202,12 @@ own object.
   static and cannot depend on a login. `acct:` and `fedi:` cannot be
   registered in Firefox and only work through the click take-over.
 - **Web actions** ([indieweb.org/webactions](https://indieweb.org/webactions)):
-  a click inside `<indie-action do="…" with="…">` is taken over the same way.
-  The content script resolves `with` like an `href` (without one the action
+  a click inside `<indie-action do="…" with="…">` is taken over too, but in
+  the capture phase and without the rule about clicks the page handled: the
+  element wraps the page's own way to do the same, and that is mostly a script
+  that cancels the click (the follow dialog of the ActivityPub plugin does).
+  The click is also kept from the page, so that not both open. A fediverse
+  link inside the element is opened as that link. The content script resolves `with` like an `href` (without one the action
   is about the page itself) and passes the element on as the link
   `web+action:do?with=…`. Only for the verbs below: the element wraps the
   page's own way to do the same, which keeps every other verb (`bookmark`,
@@ -215,6 +220,11 @@ A popup opened with a link resolves it with `link:open` and passes the link
 along with `action:state` and `action:run`. The link's resource is kept in the
 discovery cache under the link itself, so it never replaces the resource of a
 tab.
+
+The target is asked for with the selected account first (through its proxy,
+or with its token on its own server), and without it when that fails: an
+expired session or a proxy that refuses must not hide a public object. When
+nothing can be read, the error says what the target itself answered.
 
 `src/link.js` turns a link into `{url | handle, action?}`:
 

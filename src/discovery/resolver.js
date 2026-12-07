@@ -102,7 +102,7 @@ async function fetchAuthoritative (client, url, account) {
 }
 
 export function createResolver ({ client, store, now = () => Date.now() }) {
-  async function tryCandidate (url, pageUrl, account, { actorsOnly = false } = {}) {
+  async function tryCandidate (url, pageUrl, account, { actorsOnly = false, failures } = {}) {
     try {
       const json = await fetchAuthoritative(client, url, account)
       const resource = classify(json, pageUrl)
@@ -112,20 +112,23 @@ export function createResolver ({ client, store, now = () => Date.now() }) {
       // A failing candidate is expected (most pages are not on the fediverse);
       // the reason still matters when debugging discovery.
       console.debug('fedifox: candidate failed', url, e?.message, e?.detail || '')
+      failures?.push({ url, message: e?.message })
       return null
     }
   }
 
   // `fresh` skips the cache: a page that just loaded is re-resolved; the cache
   // only serves state restoration after the event page was suspended.
-  async function resolve ({ pageUrl, objectCandidates = [], actorCandidates = [], headerLinks = [], account, fresh = false }) {
+  // `failures` collects why each candidate was dropped, for a caller that
+  // has to say more than "nothing found".
+  async function resolve ({ pageUrl, objectCandidates = [], actorCandidates = [], headerLinks = [], account, fresh = false, failures }) {
     const cached = fresh ? undefined : await store.getDiscovery(pageUrl, now())
     if (cached !== undefined) return cached
 
     let resource = null
     const ordered = [...objectCandidates, ...headerLinks.filter((u) => !objectCandidates.includes(u))]
     for (const url of ordered) {
-      resource = await tryCandidate(url, pageUrl, account)
+      resource = await tryCandidate(url, pageUrl, account, { failures })
       if (resource) break
     }
     // The page URL is never sent to the proxy and never gets a bearer:
