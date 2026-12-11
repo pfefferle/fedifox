@@ -33,6 +33,10 @@ jobs:
       - id: build
         run: npm run build
 
+      # Not published to the Chrome Web Store, only attached to the release.
+      - name: Build for Chrome
+        run: npm run build:chrome
+
       - name: Sign and submit
         run: |
           npx web-ext sign --source-dir . --artifacts-dir dist --channel listed \
@@ -41,7 +45,7 @@ jobs:
             --api-key "${{ secrets.AMO_JWT_ISSUER }}" \
             --api-secret "${{ secrets.AMO_JWT_SECRET }}"
 
-      - name: Attach .zip and signed .xpi to release
+      - name: Attach the Firefox .zip, the Chrome .zip and the signed .xpi to release
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: gh release upload "$GITHUB_REF_NAME" dist/*.zip $(ls dist/*.xpi 2>/dev/null) --clobber
         env:

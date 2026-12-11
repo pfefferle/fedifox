@@ -46,6 +46,17 @@ implements all of the above and is the primary test bench.
 
 See `docs/architecture.md` and `docs/testing.md`.
 
+### Chrome
+
+    npm run build:chrome   # dist/chrome and dist/fedifox-chrome-<version>.zip
+    npm run start:chrome   # web-ext run --target chromium
+
+The Chrome add-on is the same `src/` with a manifest that
+`scripts/chrome.js` derives from `manifest.json`, and it needs Chrome 157 or
+newer. Load `dist/chrome` with "Load unpacked" on `chrome://extensions`. It is
+not in the Chrome Web Store; every release has the zip attached. See "Chrome"
+in `docs/architecture.md` for what is different there.
+
 ## Publishing
 
 `client.json` is a [CIMD](https://github.com/swicg/activitypub-api) client
