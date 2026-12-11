@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^5.0.0",
-    "eslint": "^10.11.0",
+    "eslint": "^10.16.0",
     "oauth4webapi": "3.8.8",
     "web-ext": "^10.8.0"
   },
